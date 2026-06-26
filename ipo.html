@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="theme-color" content="#060d18">
+<title>IPO Daily Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#060d18;--card:#080f1e;--border:#0f2035;--border2:#1e3a5f;
+  --text:#e2e8f0;--muted:#4a6080;--muted2:#2d5075;
+  --accent:#3b82f6;--green:#22c55e;--red:#ef4444;--amber:#f59e0b;
+}
+body{background:var(--bg);color:var(--text);font-family:'IBM Plex Sans',system-ui,sans-serif;font-size:14px;min-height:100vh}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+
+/* ── Modal ── */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:200;display:flex;align-items:center;justify-content:center;padding:16px}
+.modal{background:#0d1b2e;border:1px solid var(--border2);border-radius:16px;width:100%;max-width:440px;overflow:hidden}
+.modal-hdr{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border)}
+.modal-title{font-size:14px;font-weight:600;letter-spacing:.05em}
+.modal-close{background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;line-height:1;padding:2px 6px;border-radius:4px}
+.modal-close:hover{color:var(--text);background:var(--border)}
+.modal-body{padding:20px}
+.modal-field{margin-bottom:16px}
+.modal-label{display:block;font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.api-input{width:100%;background:#0a1525;border:1px solid var(--border2);color:var(--text);border-radius:8px;padding:10px 12px;font-size:13px;font-family:'IBM Plex Mono',monospace;outline:none;transition:border-color .15s}
+.api-input:focus{border-color:var(--accent)}
+.hint{font-size:11px;color:var(--muted);margin-top:8px;line-height:1.5}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:20px}
+
+/* ── Buttons ── */
+.btn-primary{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:9px 18px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap;transition:background .15s}
+.btn-primary:hover{background:#2563eb}
+.btn-secondary{background:transparent;color:var(--muted);border:1px solid var(--border2);border-radius:8px;padding:9px 18px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap;transition:all .15s}
+.btn-secondary:hover{border-color:var(--accent);color:var(--text)}
+.icon-btn{background:none;border:1px solid var(--border2);color:var(--muted);border-radius:7px;padding:5px 9px;font-size:15px;cursor:pointer;transition:all .15s;line-height:1}
+.icon-btn:hover{color:var(--text);border-color:var(--accent)}
+.link-btn{background:none;border:none;color:var(--accent);font-size:inherit;cursor:pointer;font-family:inherit;padding:0}
+.link-btn:hover{text-decoration:underline}
+
+/* ── Header ── */
+.hdr{position:sticky;top:0;z-index:100;background:rgba(6,13,24,.97);border-bottom:1px solid var(--border);backdrop-filter:blur(12px)}
+.hdr-inner{max-width:900px;margin:0 auto;padding:12px 16px}
+.hdr-top{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.logo{width:36px;height:36px;border-radius:9px;background:#0d1b2e;border:1px solid var(--border2);display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:9px;color:var(--accent);flex-shrink:0;letter-spacing:.05em}
+.hdr-titles{flex:1;min-width:0}
+.hdr-title{font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.hdr-sub{font-size:9px;color:var(--muted2);letter-spacing:.04em;margin-top:1px}
+.hdr-actions{display:flex;align-items:center;gap:6px}
+.update-info{font-size:10px;color:var(--muted2);font-family:'IBM Plex Mono',monospace;white-space:nowrap}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:1px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab-btn{padding:7px 16px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;border:1px solid var(--border2);background:transparent;color:var(--muted);font-family:inherit;transition:all .15s}
+.tab-btn.active{background:#0d1b2e;border-color:var(--accent);color:var(--accent)}
+.tab-btn:hover:not(.active){color:var(--text)}
+
+/* ── Content ── */
+.content{max-width:900px;margin:0 auto;padding:20px 16px 80px}
+
+/* ── Setup banner ── */
+.setup-banner{display:flex;align-items:center;gap:14px;background:#0a1525;border:1px solid #1e3a5f;border-radius:12px;padding:16px 18px;margin-bottom:20px}
+.setup-icon{font-size:22px;flex-shrink:0}
+.setup-title{font-size:13px;font-weight:600;margin-bottom:2px}
+.setup-desc{font-size:11px;color:var(--muted)}
+.setup-banner .btn-primary{margin-left:auto;flex-shrink:0}
+
+/* ── Stats row ── */
+.stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px}
+.stat-val{font-size:22px;font-weight:600;font-family:'IBM Plex Mono',monospace;color:var(--text);letter-spacing:-.01em;margin-bottom:3px}
+.stat-lbl{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.stat-sub{font-size:11px;color:var(--muted2)}
+
+/* ── Filter bar ── */
+.filter-bar{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:16px;align-items:center}
+.filter-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.filter-lbl{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted2);white-space:nowrap}
+.filter-btn{padding:4px 10px;border-radius:6px;font-size:11px;font-weight:500;cursor:pointer;white-space:nowrap;border:1px solid var(--border2);background:transparent;color:var(--muted);font-family:inherit;transition:all .15s}
+.filter-btn.active{background:#0d1b2e;border-color:var(--accent);color:var(--accent)}
+.filter-btn:hover:not(.active){color:var(--text)}
+
+/* ── Demo notice ── */
+.demo-notice{background:#0a1218;border:1px solid #1e3040;border-radius:8px;padding:9px 14px;font-size:11px;color:#4a7090;margin-bottom:14px}
+
+/* ── Table ── */
+.table-wrap{overflow-x:auto;border-radius:12px;border:1px solid var(--border)}
+.ipo-table{width:100%;border-collapse:collapse;font-size:12px}
+.ipo-table thead tr{background:#0a1525;border-bottom:1px solid var(--border2)}
+.ipo-table th{padding:10px 14px;text-align:left;font-size:9px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.ipo-table td{padding:12px 14px;border-bottom:1px solid var(--border);vertical-align:middle}
+.ipo-table tbody tr:last-child td{border-bottom:none}
+.ipo-table tbody tr:hover{background:rgba(59,130,246,.04)}
+.ipo-table tbody tr.row-hot{background:rgba(59,130,246,.03)}
+.ipo-table tbody tr.row-hot:hover{background:rgba(59,130,246,.07)}
+.company-name{font-size:12px;font-weight:600;color:var(--text);margin-bottom:3px;display:flex;align-items:center;gap:6px}
+.ticker-row{display:flex;align-items:center;gap:6px}
+.ticker{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--accent);background:#0d1b2e;border:1px solid var(--border2);padding:1px 6px;border-radius:4px}
+.exchange-badge{font-size:9px;font-weight:700;color:var(--muted2);letter-spacing:.06em;text-transform:uppercase}
+.date-val{font-size:12px;font-weight:500;margin-bottom:2px}
+.days-until{font-size:10px;font-family:'IBM Plex Mono',monospace}
+.days-soon{color:var(--red)}
+.days-week{color:var(--amber)}
+.days-later{color:var(--muted)}
+.mono{font-family:'IBM Plex Mono',monospace;font-size:12px}
+.hot-badge{background:#1e1a05;border:1px solid #f59e0b;color:#f59e0b;font-size:8px;font-weight:700;letter-spacing:.08em;padding:1px 5px;border-radius:4px}
+.table-footer{font-size:10px;color:var(--muted2);padding:10px 14px;font-family:'IBM Plex Mono',monospace}
+
+/* ── Size badges ── */
+.size-badge{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.06em;padding:2px 7px;border-radius:5px;white-space:nowrap}
+.size-mega{background:#1e1040;border:1px solid #7c3aed;color:#a78bfa}
+.size-large{background:#0d1e3d;border:1px solid #1d4ed8;color:#60a5fa}
+.size-mid{background:#062030;border:1px solid #0e7490;color:#67e8f9}
+.size-small{background:#141a20;border:1px solid #374151;color:#6b7280}
+.size-unknown{background:#141a20;border:1px solid #374151;color:#6b7280}
+
+/* ── Status badges ── */
+.status-badge{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.06em;padding:2px 8px;border-radius:5px;text-transform:capitalize}
+.status-priced{background:#052015;border:1px solid #15803d;color:#4ade80}
+.status-filed{background:#1a1205;border:1px solid #92400e;color:#fbbf24}
+.status-withdrawn{background:#1a0505;border:1px solid #b91c1c;color:#f87171}
+
+/* ── States ── */
+.loading-state{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 20px;gap:14px;color:var(--muted);font-size:12px}
+.empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 20px;gap:10px;color:var(--muted)}
+.empty-icon{font-size:32px;opacity:.4}
+.spinner{width:24px;height:24px;border:2px solid var(--border2);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes spinning{to{transform:rotate(360deg)}}
+.spinning{animation:spinning .6s linear infinite;display:inline-block}
+
+/* ── Toast ── */
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(20px);background:#0d1b2e;border:1px solid var(--border2);color:var(--text);padding:9px 18px;border-radius:8px;font-size:12px;opacity:0;transition:all .25s;pointer-events:none;white-space:nowrap;z-index:300;max-width:90vw}
+.toast-show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast-success{border-color:#15803d;color:#4ade80}
+.toast-warn{border-color:#92400e;color:#fbbf24}
+.toast-error{border-color:#b91c1c;color:#f87171}
+
+/* ── Responsive ── */
+@media(max-width:600px){
+  .stats-row{grid-template-columns:1fr 1fr}
+  .stats-row .stat-card:last-child{grid-column:span 2}
+  .stat-val{font-size:18px}
+  .filter-bar{gap:10px}
+  .setup-banner{flex-wrap:wrap}
+  .setup-banner .btn-primary{width:100%}
+}
+@media(max-width:400px){
+  .stats-row{grid-template-columns:1fr}
+  .stats-row .stat-card:last-child{grid-column:1}
+}
+</style>
+</head>
+<body>
+
+<!-- Settings Modal -->
+<div id="settings-modal" class="modal-bg" style="display:none">
+  <div class="modal">
+    <div class="modal-hdr">
+      <span class="modal-title">Settings</span>
+      <button class="modal-close" onclick="closeSettings()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-field">
+        <label class="modal-label" for="api-key-input">Financial Modeling Prep API Key</label>
+        <input id="api-key-input" type="text" placeholder="e.g. aBcDeFgH1234567890abcd" class="api-input" autocomplete="off" spellcheck="false">
+        <p class="hint">Get a <strong>free</strong> key at <a href="https://site.financialmodelingprep.com/register" target="_blank" rel="noopener">financialmodelingprep.com</a> — 250 requests/day included at no cost. Your key is stored locally and never sent anywhere except the FMP API.</p>
+      </div>
+      <div class="modal-actions">
+        <button onclick="doClearKey()" class="btn-secondary">Clear Key</button>
+        <button onclick="doSaveKey()" class="btn-primary">Save &amp; Refresh</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Header -->
+<div class="hdr">
+  <div class="hdr-inner">
+    <div class="hdr-top">
+      <div class="logo">IPO</div>
+      <div class="hdr-titles">
+        <div class="hdr-title">IPO Daily Tracker</div>
+        <div class="hdr-sub">Upcoming offerings · Auto-refresh · Big deal alerts</div>
+      </div>
+      <div class="hdr-actions">
+        <span id="update-info" class="update-info"></span>
+        <button id="refresh-btn" onclick="handleRefresh()" class="icon-btn" title="Refresh data">&#x21BA;</button>
+        <button onclick="openSettings()" class="icon-btn" title="Settings">&#9881;</button>
+      </div>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" id="tab-upcoming" onclick="switchTab('upcoming')">Upcoming</button>
+      <button class="tab-btn" id="tab-recent" onclick="switchTab('recent')">Recent IPOs</button>
+    </div>
+  </div>
+</div>
+
+<!-- Main content -->
+<div class="content">
+  <div id="setup-banner" class="setup-banner" style="display:none">
+    <div class="setup-icon">&#128273;</div>
+    <div>
+      <div class="setup-title">Connect your free data feed</div>
+      <div class="setup-desc">Add a free Financial Modeling Prep API key to get live IPO data updated daily</div>
+    </div>
+    <button onclick="openSettings()" class="btn-primary">Add API Key</button>
+  </div>
+
+  <div id="stats-row" class="stats-row"></div>
+
+  <div class="filter-bar">
+    <div class="filter-group">
+      <span class="filter-lbl">Size:</span>
+      <button class="filter-btn active" data-filter="all"  onclick="setSizeFilter('all',this)">All</button>
+      <button class="filter-btn"        data-filter="mega" onclick="setSizeFilter('mega',this)">Mega $10B+</button>
+      <button class="filter-btn"        data-filter="large"onclick="setSizeFilter('large',this)">Large $1B+</button>
+      <button class="filter-btn"        data-filter="mid"  onclick="setSizeFilter('mid',this)">Mid $100M+</button>
+    </div>
+    <div class="filter-group">
+      <span class="filter-lbl">Exchange:</span>
+      <button class="filter-btn active" data-exch="all"   onclick="setExchFilter('all',this)">All</button>
+      <button class="filter-btn"        data-exch="NASDAQ"onclick="setExchFilter('NASDAQ',this)">NASDAQ</button>
+      <button class="filter-btn"        data-exch="NYSE"  onclick="setExchFilter('NYSE',this)">NYSE</button>
+    </div>
+  </div>
+
+  <div id="content-area"></div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+// ── Config ──────────────────────────────────────────────────────────────────
+var FMP_BASE = 'https://financialmodelingprep.com/api/v3';
+var CACHE_TTL = 12 * 60 * 60 * 1000; // 12 h
+
+// ── State ────────────────────────────────────────────────────────────────────
+var S = {
+  tab: 'upcoming',
+  sizeFilter: 'all',
+  exchFilter: 'all',
+  upcoming: [],
+  recent: [],
+  lastFetched: null,
+  loading: false,
+  usingDemo: false,
+};
+
+// ── Storage ──────────────────────────────────────────────────────────────────
+function getKey()   { return localStorage.getItem('ipo_api_key') || ''; }
+function storeKey(k){ localStorage.setItem('ipo_api_key', k.trim()); }
+function clearKey() { localStorage.removeItem('ipo_api_key'); }
+
+function loadCache() {
+  try {
+    var raw = localStorage.getItem('ipo_cache');
+    if (!raw) return null;
+    var c = JSON.parse(raw);
+    if (Date.now() - c.ts > CACHE_TTL) return null;
+    return c;
+  } catch(e) { return null; }
+}
+function saveCache(up, re) {
+  localStorage.setItem('ipo_cache', JSON.stringify({ ts: Date.now(), upcoming: up, recent: re }));
+}
+
+// ── Date helpers ─────────────────────────────────────────────────────────────
+function fmtISO(d) { return d.toISOString().split('T')[0]; }
+
+function daysUntil(s) {
+  var diff = new Date(s + 'T12:00:00').getTime() - Date.now();
+  return Math.round(diff / 86400000);
+}
+
+function fmtDisplay(s) {
+  var d = new Date(s + 'T12:00:00');
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function fmtRelative(ts) {
+  var diff = Date.now() - ts;
+  var m = Math.floor(diff / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return m + 'm ago';
+  var h = Math.floor(diff / 3600000);
+  if (h < 24) return h + 'h ago';
+  return Math.floor(diff / 86400000) + 'd ago';
+}
+
+// ── Size helpers ─────────────────────────────────────────────────────────────
+function sizeCls(mc) {
+  if (!mc || mc <= 0) return 'unknown';
+  if (mc >= 10e9)  return 'mega';
+  if (mc >= 1e9)   return 'large';
+  if (mc >= 100e6) return 'mid';
+  return 'small';
+}
+var SIZE_LBL = { mega:'Mega', large:'Large', mid:'Mid', small:'Small', unknown:'—' };
+
+function fmtMoney(n) {
+  if (!n || n <= 0) return '—';
+  if (n >= 1e12) return '$' + (n/1e12).toFixed(1) + 'T';
+  if (n >= 1e9)  return '$' + (n/1e9).toFixed(1)  + 'B';
+  if (n >= 1e6)  return '$' + (n/1e6).toFixed(0)  + 'M';
+  return '$' + n.toLocaleString();
+}
+
+function parseMid(range) {
+  if (!range) return 0;
+  var nums = range.replace(/\$/g,'').split('-').map(Number).filter(function(n){return !isNaN(n)&&n>0;});
+  if (!nums.length) return 0;
+  return nums.reduce(function(a,b){return a+b;},0) / nums.length;
+}
+
+// ── Demo data ────────────────────────────────────────────────────────────────
+function makeDemoUpcoming() {
+  var base = Date.now();
+  return [
+    { date:fmtISO(new Date(base+3*864e5)),  company:'NovaTech AI',         symbol:'NVTK', exchange:'NASDAQ', actions:'priced',    shares:15000000, priceRange:'$18-20', marketCap:2800000000 },
+    { date:fmtISO(new Date(base+7*864e5)),  company:'Helix Biomedical',    symbol:'HLXB', exchange:'NYSE',   actions:'priced',    shares:8000000,  priceRange:'$14-16', marketCap:850000000  },
+    { date:fmtISO(new Date(base+10*864e5)), company:'CloudPath Systems',   symbol:'CPTH', exchange:'NASDAQ', actions:'priced',    shares:25000000, priceRange:'$22-25', marketCap:5200000000 },
+    { date:fmtISO(new Date(base+14*864e5)), company:'SolarGrid Corp',      symbol:'SLGR', exchange:'NYSE',   actions:'filed',     shares:12000000, priceRange:'$10-12', marketCap:480000000  },
+    { date:fmtISO(new Date(base+18*864e5)), company:'QuantumFinance Inc',  symbol:'QFIN', exchange:'NASDAQ', actions:'filed',     shares:40000000, priceRange:'$28-32', marketCap:11500000000},
+    { date:fmtISO(new Date(base+21*864e5)), company:'MedAssist Robotics',  symbol:'MDAS', exchange:'NASDAQ', actions:'priced',    shares:6000000,  priceRange:'$8-10',  marketCap:62000000   },
+    { date:fmtISO(new Date(base+25*864e5)), company:'EcoGreen Energy',     symbol:'ECGE', exchange:'NYSE',   actions:'filed',     shares:18000000, priceRange:'$16-18', marketCap:1800000000 },
+    { date:fmtISO(new Date(base+30*864e5)), company:'Arclight Semicond.',  symbol:'ARLS', exchange:'NASDAQ', actions:'filed',     shares:35000000, priceRange:'$24-26', marketCap:7400000000 },
+  ];
+}
+
+function makeDemoRecent() {
+  var base = Date.now();
+  return [
+    { date:fmtISO(new Date(base-5*864e5)),  company:'DataCore Inc',       symbol:'DCOR',  exchange:'NASDAQ', actions:'priced',    shares:20000000, priceRange:'$24',  marketCap:3100000000 },
+    { date:fmtISO(new Date(base-8*864e5)),  company:'BioNano Labs',       symbol:'BNLB',  exchange:'NASDAQ', actions:'priced',    shares:9000000,  priceRange:'$13',  marketCap:390000000  },
+    { date:fmtISO(new Date(base-12*864e5)), company:'Vertx Mobility',     symbol:'VRTX',  exchange:'NYSE',   actions:'priced',    shares:30000000, priceRange:'$20',  marketCap:4200000000 },
+    { date:fmtISO(new Date(base-15*864e5)), company:'ClearPayment Co',    symbol:'CLPAY', exchange:'NYSE',   actions:'withdrawn', shares:0,        priceRange:'—',    marketCap:0          },
+    { date:fmtISO(new Date(base-20*864e5)), company:'Stellar Computing',  symbol:'STLR',  exchange:'NASDAQ', actions:'priced',    shares:50000000, priceRange:'$30',  marketCap:15000000000},
+  ];
+}
+
+// ── API ───────────────────────────────────────────────────────────────────────
+async function fetchIPOs() {
+  var key = getKey();
+
+  if (!key) {
+    S.usingDemo = true;
+    S.upcoming  = makeDemoUpcoming();
+    S.recent    = makeDemoRecent();
+    S.lastFetched = Date.now();
+    renderAll();
+    return;
+  }
+
+  S.loading   = true;
+  S.usingDemo = false;
+  renderContent();
+
+  try {
+    var today  = fmtISO(new Date());
+    var future = fmtISO(new Date(Date.now() + 60*864e5));
+    var past   = fmtISO(new Date(Date.now() - 30*864e5));
+
+    var [upRes, reRes] = await Promise.all([
+      fetch(FMP_BASE + '/ipo_calendar?from=' + today  + '&to=' + future + '&apikey=' + key),
+      fetch(FMP_BASE + '/ipo_calendar?from=' + past   + '&to=' + today  + '&apikey=' + key),
+    ]);
+
+    if (!upRes.ok || !reRes.ok) throw new Error('API error ' + (upRes.ok ? reRes.status : upRes.status) + ' — check your key');
+
+    var up = await upRes.json();
+    var re = await reRes.json();
+
+    if (!Array.isArray(up) || !Array.isArray(re)) throw new Error('Unexpected API response — verify your key');
+
+    // Sort upcoming ascending, recent descending
+    up.sort(function(a,b){ return a.date < b.date ? -1 : 1; });
+    re.sort(function(a,b){ return a.date > b.date ? -1 : 1; });
+
+    S.upcoming    = up;
+    S.recent      = re;
+    S.lastFetched = Date.now();
+
+    saveCache(up, re);
+    showToast('Data refreshed', 'success');
+    sendDailyBriefing(up);
+  } catch(err) {
+    var cache = loadCache();
+    if (cache) {
+      S.upcoming    = cache.upcoming;
+      S.recent      = cache.recent;
+      S.lastFetched = cache.ts;
+      showToast('Using cached data — ' + err.message, 'warn');
+    } else {
+      S.upcoming    = makeDemoUpcoming();
+      S.recent      = makeDemoRecent();
+      S.usingDemo   = true;
+      showToast('Error: ' + err.message, 'error');
+    }
+  } finally {
+    S.loading = false;
+    renderAll();
+  }
+}
+
+// ── Filtering ─────────────────────────────────────────────────────────────────
+function applyFilters(list) {
+  return list.filter(function(ipo) {
+    if (S.sizeFilter !== 'all' && sizeCls(ipo.marketCap) !== S.sizeFilter) return false;
+    if (S.exchFilter !== 'all' && ipo.exchange !== S.exchFilter) return false;
+    return true;
+  });
+}
+
+// ── Render: stats ─────────────────────────────────────────────────────────────
+function renderStats() {
+  var el = document.getElementById('stats-row');
+  var up = S.upcoming;
+  var now = Date.now();
+  var week = now + 7*864e5;
+
+  var thisWeek = up.filter(function(i){
+    var d = new Date(i.date+'T12:00:00').getTime();
+    return d >= now && d <= week;
+  }).length;
+
+  var biggest = up.filter(function(i){ return i.marketCap > 0; })
+                  .sort(function(a,b){ return b.marketCap - a.marketCap; })[0];
+
+  var totalRaise = up.reduce(function(sum, i) {
+    var mid = parseMid(i.priceRange);
+    return sum + (mid && i.shares ? mid * i.shares : 0);
+  }, 0);
+
+  el.innerHTML =
+    '<div class="stat-card">' +
+      '<div class="stat-val">' + up.length + '</div>' +
+      '<div class="stat-lbl">Upcoming IPOs</div>' +
+      '<div class="stat-sub">' + thisWeek + ' this week</div>' +
+    '</div>' +
+    '<div class="stat-card">' +
+      '<div class="stat-val">' + (biggest ? fmtMoney(biggest.marketCap) : '—') + '</div>' +
+      '<div class="stat-lbl">Largest Upcoming</div>' +
+      '<div class="stat-sub">' + (biggest ? biggest.company : 'No data') + '</div>' +
+    '</div>' +
+    '<div class="stat-card">' +
+      '<div class="stat-val">' + (totalRaise ? fmtMoney(totalRaise) : '—') + '</div>' +
+      '<div class="stat-lbl">Est. Capital Raise</div>' +
+      '<div class="stat-sub">Next 60 days</div>' +
+    '</div>';
+}
+
+// ── Render: update info ───────────────────────────────────────────────────────
+function renderUpdateInfo() {
+  var el = document.getElementById('update-info');
+  if (S.lastFetched) {
+    el.textContent = fmtRelative(S.lastFetched);
+    el.title = 'Last updated: ' + new Date(S.lastFetched).toLocaleString();
+  }
+}
+
+// ── Render: upcoming table ────────────────────────────────────────────────────
+function rowUpcoming(ipo) {
+  var days = daysUntil(ipo.date);
+  var cls  = sizeCls(ipo.marketCap);
+  var hot  = cls === 'mega' || cls === 'large';
+  var statusCls = ipo.actions === 'priced' ? 'status-priced' : ipo.actions === 'withdrawn' ? 'status-withdrawn' : 'status-filed';
+  var mid  = parseMid(ipo.priceRange);
+  var raise = (mid && ipo.shares) ? fmtMoney(mid * ipo.shares) : '—';
+  var daysLbl = days === 0 ? 'TODAY' : days === 1 ? 'Tomorrow' : 'in ' + days + 'd';
+  var daysCls = days <= 3 ? 'days-soon' : days <= 7 ? 'days-week' : 'days-later';
+
+  return '<tr class="' + (hot ? 'row-hot' : '') + '">' +
+    '<td>' +
+      '<div class="company-name">' + esc(ipo.company) + (hot ? ' <span class="hot-badge">HOT</span>' : '') + '</div>' +
+      '<div class="ticker-row"><span class="ticker">' + esc(ipo.symbol) + '</span><span class="exchange-badge">' + esc(ipo.exchange||'—') + '</span></div>' +
+    '</td>' +
+    '<td>' +
+      '<div class="date-val">' + fmtDisplay(ipo.date) + '</div>' +
+      '<div class="days-until ' + daysCls + '">' + daysLbl + '</div>' +
+    '</td>' +
+    '<td class="mono">' + esc(ipo.priceRange||'—') + '</td>' +
+    '<td class="mono">' + (ipo.shares ? (ipo.shares/1e6).toFixed(1)+'M' : '—') + '</td>' +
+    '<td class="mono">' + raise + '</td>' +
+    '<td class="mono">' + fmtMoney(ipo.marketCap) + '</td>' +
+    '<td><span class="size-badge size-' + cls + '">' + SIZE_LBL[cls] + '</span></td>' +
+    '<td><span class="status-badge ' + statusCls + '">' + esc(ipo.actions||'—') + '</span></td>' +
+  '</tr>';
+}
+
+// ── Render: recent table ──────────────────────────────────────────────────────
+function rowRecent(ipo) {
+  var cls  = sizeCls(ipo.marketCap);
+  var statusCls = ipo.actions === 'priced' ? 'status-priced' : ipo.actions === 'withdrawn' ? 'status-withdrawn' : 'status-filed';
+  var daysAgo = Math.abs(daysUntil(ipo.date));
+  var agoLbl  = daysAgo === 0 ? 'Today' : daysAgo + 'd ago';
+
+  return '<tr>' +
+    '<td>' +
+      '<div class="company-name">' + esc(ipo.company) + '</div>' +
+      '<div class="ticker-row"><span class="ticker">' + esc(ipo.symbol) + '</span><span class="exchange-badge">' + esc(ipo.exchange||'—') + '</span></div>' +
+    '</td>' +
+    '<td>' +
+      '<div class="date-val">' + fmtDisplay(ipo.date) + '</div>' +
+      '<div class="days-until days-later">' + agoLbl + '</div>' +
+    '</td>' +
+    '<td class="mono">' + esc(ipo.priceRange||'—') + '</td>' +
+    '<td class="mono">' + (ipo.shares ? (ipo.shares/1e6).toFixed(1)+'M' : '—') + '</td>' +
+    '<td class="mono">' + fmtMoney(ipo.marketCap) + '</td>' +
+    '<td><span class="size-badge size-' + cls + '">' + SIZE_LBL[cls] + '</span></td>' +
+    '<td><span class="status-badge ' + statusCls + '">' + esc(ipo.actions||'—') + '</span></td>' +
+  '</tr>';
+}
+
+function renderContent() {
+  var el = document.getElementById('content-area');
+
+  if (S.loading) {
+    el.innerHTML = '<div class="loading-state"><div class="spinner"></div><div>Fetching latest IPO data…</div></div>';
+    return;
+  }
+
+  var demo = S.usingDemo
+    ? '<div class="demo-notice">&#x1F4CB; Showing demo data — <button onclick="openSettings()" class="link-btn">add your free API key</button> to see live upcoming IPOs</div>'
+    : '';
+
+  var list, rowFn, cols, footer;
+
+  if (S.tab === 'upcoming') {
+    list  = applyFilters(S.upcoming);
+    rowFn = rowUpcoming;
+    cols  = ['Company','IPO Date','Price Range','Shares','Est. Raise','Market Cap','Size','Status'];
+    footer = 'Showing ' + list.length + ' of ' + S.upcoming.length + ' upcoming IPOs (next 60 days)';
+  } else {
+    list  = applyFilters(S.recent);
+    rowFn = rowRecent;
+    cols  = ['Company','IPO Date','Issue Price','Shares','Market Cap','Size','Status'];
+    footer = 'Showing ' + list.length + ' of ' + S.recent.length + ' recent IPOs (last 30 days)';
+  }
+
+  if (list.length === 0) {
+    el.innerHTML = demo + '<div class="empty-state"><div class="empty-icon">&#x1F4CB;</div><div>No IPOs match your current filters</div></div>';
+    return;
+  }
+
+  var ths = cols.map(function(c){ return '<th>' + c + '</th>'; }).join('');
+  var trs = list.map(rowFn).join('');
+
+  el.innerHTML = demo +
+    '<div class="table-wrap">' +
+      '<table class="ipo-table">' +
+        '<thead><tr>' + ths + '</tr></thead>' +
+        '<tbody>' + trs + '</tbody>' +
+      '</table>' +
+    '</div>' +
+    '<div class="table-footer">' + footer + '</div>';
+}
+
+function renderAll() {
+  renderStats();
+  renderContent();
+  renderUpdateInfo();
+}
+
+// ── Notifications ─────────────────────────────────────────────────────────────
+async function requestNotifPerm() {
+  if (!('Notification' in window)) return;
+  if (Notification.permission === 'default') {
+    await Notification.requestPermission();
+  }
+}
+
+function sendDailyBriefing(upcoming) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  var today = fmtISO(new Date());
+  if (localStorage.getItem('ipo_notif_date') === today) return;
+  localStorage.setItem('ipo_notif_date', today);
+
+  var thisWeek = upcoming.filter(function(i){ return daysUntil(i.date) <= 7 && daysUntil(i.date) >= 0; });
+  var big = upcoming.filter(function(i){ return i.marketCap >= 1e9; });
+  if (!thisWeek.length && !big.length) return;
+
+  var body = '';
+  if (thisWeek.length) body += thisWeek.length + ' IPO(s) this week';
+  if (big.length) body += (body ? ' · ' : '') + big.length + ' large/mega deal(s) ahead';
+  if (thisWeek[0]) body += '\nNext: ' + thisWeek[0].company + ' (' + fmtDisplay(thisWeek[0].date) + ')';
+
+  try {
+    new Notification('IPO Daily Tracker', { body: body, tag: 'ipo-daily' });
+  } catch(e) {}
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+var _toastTimer;
+function showToast(msg, type) {
+  var el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast toast-show' + (type ? ' toast-' + type : '');
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(function(){ el.classList.remove('toast-show'); }, 3500);
+}
+
+// ── Event handlers ────────────────────────────────────────────────────────────
+function switchTab(tab) {
+  S.tab = tab;
+  document.querySelectorAll('.tab-btn').forEach(function(b){ b.classList.remove('active'); });
+  document.getElementById('tab-' + tab).classList.add('active');
+  renderContent();
+}
+
+function setSizeFilter(f, btn) {
+  S.sizeFilter = f;
+  document.querySelectorAll('[data-filter]').forEach(function(b){ b.classList.remove('active'); });
+  btn.classList.add('active');
+  renderContent();
+}
+
+function setExchFilter(f, btn) {
+  S.exchFilter = f;
+  document.querySelectorAll('[data-exch]').forEach(function(b){ b.classList.remove('active'); });
+  btn.classList.add('active');
+  renderContent();
+}
+
+function handleRefresh() {
+  var btn = document.getElementById('refresh-btn');
+  btn.style.pointerEvents = 'none';
+  var orig = btn.innerHTML;
+  btn.innerHTML = '<span class="spinning">&#x21BA;</span>';
+  localStorage.removeItem('ipo_cache');
+  fetchIPOs().finally(function(){
+    btn.innerHTML = orig;
+    btn.style.pointerEvents = '';
+  });
+}
+
+function openSettings() {
+  document.getElementById('api-key-input').value = getKey();
+  document.getElementById('settings-modal').style.display = 'flex';
+}
+function closeSettings() {
+  document.getElementById('settings-modal').style.display = 'none';
+}
+function doSaveKey() {
+  var k = document.getElementById('api-key-input').value.trim();
+  if (!k) { showToast('Please enter an API key', 'error'); return; }
+  storeKey(k);
+  closeSettings();
+  localStorage.removeItem('ipo_cache');
+  fetchIPOs();
+}
+function doClearKey() {
+  clearKey();
+  localStorage.removeItem('ipo_cache');
+  closeSettings();
+  init();
+}
+
+// ── Escape HTML ───────────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+async function init() {
+  var key    = getKey();
+  var banner = document.getElementById('setup-banner');
+  banner.style.display = key ? 'none' : 'flex';
+
+  // Fast path: paint from cache immediately
+  var cache = loadCache();
+  if (cache) {
+    S.upcoming    = cache.upcoming;
+    S.recent      = cache.recent;
+    S.lastFetched = cache.ts;
+    S.usingDemo   = false;
+    renderAll();
+  } else if (!key) {
+    S.upcoming    = makeDemoUpcoming();
+    S.recent      = makeDemoRecent();
+    S.usingDemo   = true;
+    renderAll();
+  }
+
+  // Then fetch fresh (always on load — caches are short-circuited inside fetchIPOs via saveCache check)
+  await fetchIPOs();
+  await requestNotifPerm();
+
+  // Refresh update-info label every minute
+  setInterval(renderUpdateInfo, 60000);
+}
+
+// Close modal on backdrop click
+document.getElementById('settings-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeSettings();
+});
+
+init();
+</script>
+</body>
+</html>
